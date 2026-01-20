@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Список дел</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link rel="stylesheet" href="main.css">
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <header class="header">
+                <h1><i class="fas fa-tasks"></i> Мой список дел</h1>
+                <p class="subtitle">Простой менеджер задач для повседневного использования</p>
+            </header>
+            
+            <main class="main-content">
+                <div class="input-section">
+                    <div class="input-group">
+                        <input 
+                            type="text" 
+                            v-model="newTodo" 
+                            @keyup.enter="addTodo"
+                            placeholder="Введите новую задачу..."
+                            class="todo-input"
+                        >
+                        <button @click="addTodo" class="add-btn">
+                            <i class="fas fa-plus"></i> Добавить
+                        </button>
+                    </div>
+                    
+                    <div class="stats">
+                        <div class="stat-item">
+                            <span class="stat-label">Всего задач:</span>
+                            <span class="stat-value">{{ todos.length }}</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Выполнено:</span>
+                            <span class="stat-value">{{ completedCount }}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="todos-section">
+                    <div class="section-header">
+                        <h2><i class="fas fa-list-check"></i> Задачи</h2>
+                        <div class="filter-controls">
+                            <button 
+                                @click="filter = 'all'" 
+                                :class="{active: filter === 'all'}"
+                                class="filter-btn"
+                            >
+                                Все
+                            </button>
+                            <button 
+                                @click="filter = 'pending'" 
+                                :class="{active: filter === 'pending'}"
+                                class="filter-btn"
+                            >
+                                Активные
+                            </button>
+                            <button 
+                                @click="filter = 'completed'" 
+                                :class="{active: filter === 'completed'}"
+                                class="filter-btn"
+                            >
+                                Выполненные
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div v-if="filteredTodos.length === 0" class="empty-state">
+                        <i class="fas fa-clipboard-list"></i>
+                        <h3>Нет задач для отображения</h3>
+                        <p v-if="filter === 'all'">Начните добавлять задачи с помощью формы выше</p>
+                        <p v-if="filter === 'pending'">Нет активных задач. Отличная работа!</p>
+                        <p v-if="filter === 'completed'">Пока нет выполненных задач</p>
+                    </div>
+                    
+                    <ul class="todo-list">
+                        <li 
+                            v-for="(todo, index) in filteredTodos" 
+                            :key="todo.id"
+                            :class="{completed: todo.completed}"
+                            class="todo-item"
+                        >
+                            <div class="todo-content">
+                                <div class="checkbox-container">
+                                    <input 
+                                        type="checkbox" 
+                                        v-model="todo.completed" 
+                                        :id="'todo-' + todo.id"
+                                        class="todo-checkbox"
+                                    >
+                                    <label :for="'todo-' + todo.id"></label>
+                                </div>
+                                <div class="todo-text">
+                                    <span>{{ todo.text }}</span>
+                                    <div class="todo-date">
+                                        <i class="far fa-clock"></i>
+                                        Добавлено: {{ formatDate(todo.createdAt) }}
+                                    </div>
+                                </div>
+                            </div>
+                            <button 
+                                @click="removeTodo(index)" 
+                                class="delete-btn"
+                                title="Удалить задачу"
+                            >
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <div v-if="todos.length > 0" class="actions">
+                        <button 
+                            @click="clearCompleted" 
+                            :disabled="completedCount === 0"
+                            class="clear-btn"
+                        >
+                            <i class="fas fa-broom"></i> Очистить выполненные
+                        </button>
+                        <button 
+                            @click="clearAll" 
+                            class="clear-all-btn"
+                        >
+                            <i class="fas fa-trash-alt"></i> Удалить все задачи
+                        </button>
+                    </div>
+                </div>
+            </main>
+            
+        </div>
+    </div>
+
+    <script>
+       const { createApp } = Vue;
+
+createApp({
+    data() {
+        return {
+            newTodo: '',
+            todos: [],
+            filter: 'all',
+            nextId: 1
+        };
+    },
+    computed: {
+        completedCount() {
+            return this.todos.filter(todo => todo.completed).length;
+        },
+        filteredTodos() {
+            if (this.filter === 'pending') {
+                return this.todos.filter(todo => !todo.completed);
+            } else if (this.filter === 'completed') {
+                return this.todos.filter(todo => todo.completed);
+            }
+            return this.todos;
+        }
+    },
+    methods: {
+        addTodo() {
+            if (this.newTodo.trim() === '') return;
+            
+            this.todos.push({
+                id: this.nextId++,
+                text: this.newTodo.trim(),
+                completed: false,
+                createdAt: new Date()
+            });
+            
+            this.newTodo = '';
+            this.saveToLocalStorage();
+        },
+        removeTodo(index) {
+            this.todos.splice(index, 1);
+            this.saveToLocalStorage();
+        },
+        clearCompleted() {
+            this.todos = this.todos.filter(todo => !todo.completed);
+            this.saveToLocalStorage();
+        },
+        clearAll() {
+            if (confirm('Вы уверены, что хотите удалить все задачи?')) {
+                this.todos = [];
+                this.saveToLocalStorage();
+            }
+        },
+        formatDate(date) {
+            const d = new Date(date);
+            return d.toLocaleDateString('ru-RU', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        },
+        saveToLocalStorage() {
+            localStorage.setItem('vue-todos', JSON.stringify(this.todos));
+            localStorage.setItem('vue-todos-nextId', this.nextId.toString());
+        },
+        loadFromLocalStorage() {
+            const savedTodos = localStorage.getItem('vue-todos');
+            const savedNextId = localStorage.getItem('vue-todos-nextId');
+            
+            if (savedTodos) {
+                this.todos = JSON.parse(savedTodos);
+                this.todos.forEach(todo => {
+                    todo.createdAt = new Date(todo.createdAt);
+                });
+            }
+            
+            if (savedNextId) {
+                this.nextId = parseInt(savedNextId);
+            }
+        }
+    },
+    mounted() {
+        this.loadFromLocalStorage();
+    }
+}).mount('#app');
+    </script>
+</body>
+</html>
